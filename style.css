@@ -1,0 +1,22 @@
+/* Custom Styles & Animation */
+
+/* Animasi lembut untuk canvas frame */
+canvas {
+    touch-action: none;
+    background-image: radial-gradient(#d1fae5 2px, transparent 2px);
+    background-size: 20px 20px;
+}
+
+/* Custom Scrollbar & Selection Clean */
+body {
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Transisi Tombol */
+button {
+    transition: all 0.2s ease-in-out;
+}
+
+button:hover {
+    transform: translateY(-2px);
+}

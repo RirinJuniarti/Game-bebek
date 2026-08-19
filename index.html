@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bebek Bertelur - Game Unik</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-amber-50 min-h-screen flex flex-col items-center justify-center p-4 font-sans select-none">
+
+    <!-- Container Utama -->
+    <div class="max-w-xl w-full bg-white rounded-3xl shadow-xl border-4 border-amber-300 p-6 flex flex-col items-center gap-4">
+        
+        <!-- Header & Skor -->
+        <div class="text-center w-full">
+            <h1 class="text-3xl font-extrabold text-amber-600 tracking-wide flex items-center justify-center gap-2">
+                <span>🦆</span> Bebek Bertelur <span>🥚</span>
+            </h1>
+            <p class="text-sm text-amber-800/70 font-medium">Kumpulkan makanan, bertelur, dan kumpulkan anak bebek!</p>
+        </div>
+
+        <!-- Dashboard Skor -->
+        <div class="flex justify-between w-full bg-amber-100 rounded-2xl p-4 border border-amber-200 text-amber-900 font-bold">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🌽</span>
+                <span>Pakan: <span id="score" class="text-xl text-amber-700">0</span></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🐥</span>
+                <span>Anak Bebek: <span id="ducklings" class="text-xl text-amber-700">0</span></span>
+            </div>
+        </div>
+
+        <!-- Area Game (Canvas) -->
+        <div class="relative w-full aspect-square max-w-[400px] bg-emerald-100 rounded-2xl border-4 border-emerald-300 overflow-hidden shadow-inner">
+            <canvas id="gameCanvas" width="400" height="400" class="w-full h-full block"></canvas>
+
+            <!-- Overlay Start / Game Over -->
+            <div id="overlay" class="absolute inset-0 bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center gap-4 text-white">
+                <h2 id="overlayTitle" class="text-2xl font-extrabold text-amber-300">Siap Petualangan?</h2>
+                <button id="startBtn" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-8 rounded-full shadow-lg transform active:scale-95 transition-all text-lg">
+                    Mulai Main
+                </button>
+            </div>
+        </div>
+
+        <!-- Kontrol Petunjuk -->
+        <div class="text-center text-xs text-amber-800/60 font-semibold">
+            Gunakan <span class="bg-amber-200 px-2 py-1 rounded">Panah Keyboard</span> atau <span class="bg-amber-200 px-2 py-1 rounded">Klik Area Canvas</span> untuk bergerak.
+        </div>
+
+    </div>
+
+    <!-- Logic Game JS -->
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const ducklingsEl = document.getElementById('ducklings');
+        const overlay = document.getElementById('overlay');
+        const overlayTitle = document.getElementById('overlayTitle');
+        const startBtn = document.getElementById('startBtn');
+
+        // State Game
+        let isRunning = false;
+        let score = 0;
+        let ducklings = [];
+        let eggs = [];
+        let food = { x: 0, y: 0 };
+
+        // Bebek Utama
+        const duck = {
+            x: 200,
+            y: 200,
+            size: 24,
+            speed: 3,
+            targetX: 200,
+            targetY: 200,
+            history: []
+        };
+
+        // Input Keyboard
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.key] = true);
+        window.addEventListener('keyup', e => keys[e.key] = false);
+
+        // Input Sentuh / Klik Canvas
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            duck.targetX = (e.clientX - rect.left) * scaleX;
+            duck.targetY = (e.clientY - rect.top) * scaleY;
+        });
+
+        function spawnFood() {
+            food.x = Math.random() * (canvas.width - 40) + 20;
+            food.y = Math.random() * (canvas.height - 40) + 20;
+        }
+
+        function startGame() {
+            score = 0;
+            ducklings = [];
+            eggs = [];
+            duck.x = 200;
+            duck.y = 200;
+            duck.targetX = 200;
+            duck.targetY = 200;
+            duck.history = [];
+            scoreEl.textContent = score;
+            ducklingsEl.textContent = 0;
+            spawnFood();
+            isRunning = true;
+            overlay.classList.add('hidden');
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update() {
+            // Gerakan via Keyboard
+            if (keys['ArrowUp'] || keys['w']) duck.y -= duck.speed;
+            if (keys['ArrowDown'] || keys['s']) duck.y += duck.speed;
+            if (keys['ArrowLeft'] || keys['a']) duck.x -= duck.speed;
+            if (keys['ArrowRight'] || keys['d']) duck.x += duck.speed;
+
+            // Gerakan via Klik/Tap
+            const dx = duck.targetX - duck.x;
+            const dy = duck.targetY - duck.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist > 4) {
+                duck.x += (dx / dist) * duck.speed;
+                duck.y += (dy / dist) * duck.speed;
+            }
+
+            // Batas Area
+            duck.x = Math.max(15, Math.min(canvas.width - 15, duck.x));
+            duck.y = Math.max(15, Math.min(canvas.height - 15, duck.y));
+
+            // Simpan riwayat posisi untuk pergerakan anak bebek (efek ekor)
+            duck.history.unshift({ x: duck.x, y: duck.y });
+            if (duck.history.length > 200) duck.history.pop();
+
+            // Cek Makan Jagung
+            const distFood = Math.hypot(duck.x - food.x, duck.y - food.y);
+            if (distFood < 20) {
+                score++;
+                scoreEl.textContent = score;
+                spawnFood();
+
+                // Bertelur setiap mendapat 2 pakan
+                if (score % 2 === 0) {
+                    eggs.push({ x: duck.x, y: duck.y, timer: 100 });
+                }
+            }
+
+            // Update Telur -> Menetas jadi Anak Bebek
+            for (let i = eggs.length - 1; i >= 0; i--) {
+                eggs[i].timer--;
+                if (eggs[i].timer <= 0) {
+                    ducklings.push({});
+                    ducklingsEl.textContent = ducklings.length;
+                    eggs.splice(i, 1);
+                }
+            }
+        }
+
+        function draw() {
+            // Clean Canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Gambar Pakan (Jagung)
+            ctx.font = '20px serif';
+            ctx.fillText('🌽', food.x - 10, food.y + 8);
+
+            // Gambar Telur
+            eggs.forEach(egg => {
+                ctx.font = '16px serif';
+                ctx.fillText('🥚', egg.x - 8, egg.y + 6);
+            });
+
+            // Gambar Anak Bebek (Follower)
+            ducklings.forEach((_, index) => {
+                const historyIndex = (index + 1) * 12;
+                if (duck.history[historyIndex]) {
+                    const pos = duck.history[historyIndex];
+                    ctx.font = '16px serif';
+                    ctx.fillText('🐥', pos.x - 8, pos.y + 6);
+                }
+            });
+
+            // Gambar Bebek Induk
+            ctx.font = '26px serif';
+            ctx.fillText('🦆', duck.x - 13, duck.y + 10);
+        }
+
+        function gameLoop() {
+            if (!isRunning) return;
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        startBtn.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
